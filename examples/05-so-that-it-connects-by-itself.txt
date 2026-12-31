@@ -1,0 +1,1 @@
+UUID=1c2f…  /mnt/data  ext4  defaults,nofail,noatime  0  2

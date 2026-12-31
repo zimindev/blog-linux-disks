@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Linux Disks: Free Space, Partitions, mount and fstab | Demo</title>
+  <link rel="icon" href="data:,">
+  <link rel="canonical" href="https://blog.zimin.dev/linux-disk-space-mount-fstab-df-du-lsblk/">
+  <style>
+    /* demo page: background, font and form controls */
+    :root { color-scheme: dark; }
+    *, *::before, *::after { box-sizing: border-box; }
+    body { margin: 0; padding: 24px; font: 1rem/1.5 system-ui, sans-serif; color: #e6edf3; background: #0d1117; }
+    a { color: #79c0ff; }
+    code { padding: 2px 6px; background: #21262d; border-radius: 5px; }
+    button { padding: 11px 20px; font: inherit; color: #fff; background: #1f6feb; border: 0; border-radius: 10px; cursor: pointer; }
+    input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), select, textarea { padding: 10px 12px; font: inherit; border: 2px solid #484f58; border-radius: 10px; }
+  </style>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<label for="code">Change the code and press Run (or Ctrl+Enter)</label>
+<textarea id="code" rows="16" spellcheck="false" autocapitalize="off"># a "disk" of 40 MB
+truncate -s 40M disk.img
+mkfs.ext4 -q -L photos disk.img
+sudo mkdir -p /mnt/photos
+sudo mount -o loop disk.img /mnt/photos
+sudo chown friend /mnt/photos
+df -h /mnt/photos
+lsblk -o NAME,SIZE,FSTYPE,LABEL,MOUNTPOINTS
+
+# fill it up
+mkdir /mnt/photos/{2025,2026}
+fallocate -l 8M /mnt/photos/2025/a.raw
+head -c 60M /dev/zero &gt; /mnt/photos/2026/b.raw
+df -h /mnt/photos | tail -1
+
+# who is guilty
+du -h --max-depth=1 /mnt/photos 2&gt;/dev/null | sort -h | tail -3
+rm /mnt/photos/2026/b.raw
+
+# make the disk larger without losing the data
+sudo umount /mnt/photos
+truncate -s 80M disk.img
+e2fsck -fp disk.img
+resize2fs disk.img 2&gt;&amp;1 | grep now
+sudo mount -o loop disk.img /mnt/photos
+df -h /mnt/photos | tail -1
+ls /mnt/photos/2025
+
+# a line for fstab
+echo "UUID=$(sudo blkid -s UUID -o value disk.img) /mnt/photos ext4 defaults,nofail 0 2"</textarea>
+<button type="button" id="run">▶ Run</button>
+<span id="status" role="status">A saved result. Run starts a real Linux (29 MB, once)</span>
+<pre id="output" tabindex="0">
+# a "disk" of 40 MB
+$ truncate -s 40M disk.img
+$ mkfs.ext4 -q -L photos disk.img
+$ sudo mkdir -p /mnt/photos
+$ sudo mount -o loop disk.img /mnt/photos
+$ sudo chown friend /mnt/photos
+$ df -h /mnt/photos
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/loop0       33M   46K   30M   1% /mnt/photos
+$ lsblk -o NAME,SIZE,FSTYPE,LABEL,MOUNTPOINTS
+NAME   SIZE FSTYPE LABEL MOUNTPOINTS
+loop0   40M              /mnt/photos
+
+# fill it up
+$ mkdir /mnt/photos/{2025,2026}
+$ fallocate -l 8M /mnt/photos/2025/a.raw
+$ head -c 60M /dev/zero &gt; /mnt/photos/2026/b.raw
+head: error writing 'standard output': No space left on device
+$ df -h /mnt/photos | tail -1
+/dev/loop0       33M   30M  1.0K 100% /mnt/photos
+
+# who is guilty
+$ du -h --max-depth=1 /mnt/photos 2&gt;/dev/null | sort -h | tail -3
+8.1M	/mnt/photos/2025
+22M	/mnt/photos/2026
+30M	/mnt/photos
+$ rm /mnt/photos/2026/b.raw
+
+# make the disk larger without losing the data
+$ sudo umount /mnt/photos
+$ truncate -s 80M disk.img
+$ e2fsck -fp disk.img
+photos: 15/10240 files (0.0% non-contiguous), 15681/40960 blocks
+$ resize2fs disk.img 2&gt;&amp;1 | grep now
+The filesystem on disk.img is now 81920 (1k) blocks long.
+$ sudo mount -o loop disk.img /mnt/photos
+$ df -h /mnt/photos | tail -1
+/dev/loop0       70M  8.1M   56M  13% /mnt/photos
+$ ls /mnt/photos/2025
+a.raw
+
+# a line for fstab
+$ echo "UUID=$(sudo blkid -s UUID -o value disk.img) /mnt/photos ext4 defaults,nofail 0 2"
+UUID=3e1ff319-4e8c-4f26-b275-e32f366edc52 /mnt/photos ext4 defaults,nofail 0 2
+</pre>
+  <script src="script.js"></script>
+</body>
+</html>
